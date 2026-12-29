@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Personal Expense Tracker</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        body {
+            background-color: #f4f6f9;
+            color: #333;
+            padding: 20px;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 20px;
+            color: #2c3e50;
+        }
+        .total-card {
+            background: linear-gradient(135deg, #4f46e5, #6366f1);
+            color: white;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+            margin-bottom: 25px;
+            box-shadow: 0 4px 10px rgba(79, 70, 229, 0.25);
+        }
+        .total-card p {
+            font-size: 1rem;
+            opacity: 0.9;
+        }
+        .total-card h2 {
+            font-size: 2.2rem;
+            margin-top: 5px;
+        }
+        .card {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+            margin-bottom: 25px;
+        }
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+        label {
+            font-size: 0.9rem;
+            font-weight: 600;
+            margin-bottom: 5px;
+            color: #555;
+        }
+        input, select {
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            font-size: 1rem;
+        }
+        .btn-add {
+            grid-column: span 2;
+            padding: 12px;
+            background-color: #10b981;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .btn-add:hover {
+            background-color: #059669;
+        }
+        .error-msg {
+            color: #dc2626;
+            font-size: 0.9rem;
+            margin-top: 10px;
+            text-align: center;
+            display: none;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+        th {
+            background-color: #f8fafc;
+            color: #475569;
+            font-weight: 600;
+        }
+        .btn-delete {
+            background-color: #ef4444;
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.85rem;
+        }
+        .btn-delete:hover {
+            background-color: #dc2626;
+        }
+        .empty-state {
+            text-align: center;
+            padding: 20px;
+            color: #888;
+        }
+        @media (max-width: 600px) {
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+            .btn-add {
+                grid-column: span 1;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>💰 Personal Expense Tracker</h1>
+
+        <div class="total-card">
+            <p>Total Expenses</p>
+            <h2 id="total-amount">₹0.00</h2>
+        </div>
+
+        <div class="card">
+            <form id="expense-form" class="form-grid">
+                <div class="form-group">
+                    <label for="title">Title</label>
+                    <input type="text" id="title" placeholder="e.g. Metro ticket, Chai" required>
+                </div>
+                <div class="form-group">
+                    <label for="amount">Amount (₹)</label>
+                    <input type="number" id="amount" step="0.01" min="0.01" placeholder="e.g. 50" required>
+                </div>
+                <div class="form-group">
+                    <label for="category">Category</label>
+                    <select id="category" required>
+                        <option value="Food">Food</option>
+                        <option value="Travel">Travel</option>
+                        <option value="Bills">Bills</option>
+                        <option value="Shopping">Shopping</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="date">Date</label>
+                    <input type="date" id="date" required>
+                </div>
+                <button type="submit" class="btn-add">+ Add Expense</button>
+            </form>
+            <p id="error-msg" class="error-msg"></p>
+        </div>
+
+        <div class="card">
+            <h3>Recent Expenses</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Title</th>
+                        <th>Category</th>
+                        <th>Amount</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="expenses-table-body">
+                    <tr><td colspan="5" class="empty-state">No expenses yet.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        const form = document.getElementById('expense-form');
+        const tableBody = document.getElementById('expenses-table-body');
+        const totalEl = document.getElementById('total-amount');
+        const errorMsg = document.getElementById('error-msg');
+        const dateInput = document.getElementById('date');
+
+        // Default date = today
+        dateInput.valueAsDate = new Date();
+
+        // Load all expenses from backend
+        async function loadExpenses() {
+            const res = await fetch('/api/expenses');
+            const data = await res.json();
+
+            totalEl.textContent = `₹${data.total.toFixed(2)}`;
+            tableBody.innerHTML = '';
+
+            if (data.expenses.length === 0) {
+                tableBody.innerHTML = '<tr><td colspan="5" class="empty-state">No expenses yet.</td></tr>';
+                return;
+            }
+
+            data.expenses.forEach(exp => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${exp.date}</td>
+                    <td>${exp.title}</td>
+                    <td>${exp.category}</td>
+                    <td>₹${Number(exp.amount).toFixed(2)}</td>
+                    <td><button class="btn-delete" onclick="deleteExpense(${exp.id})">Delete</button></td>
+                `;
+                tableBody.appendChild(row);
+            });
+        }
+
+        // Add new expense
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            errorMsg.style.display = 'none';
+
+            const payload = {
+                title: document.getElementById('title').value,
+                amount: document.getElementById('amount').value,
+                category: document.getElementById('category').value,
+                date: document.getElementById('date').value
+            };
+
+            const res = await fetch('/api/expenses', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            const result = await res.json();
+
+            if (!res.ok) {
+                errorMsg.textContent = result.error || 'Something went wrong.';
+                errorMsg.style.display = 'block';
+                return;
+            }
+
+            form.reset();
+            dateInput.valueAsDate = new Date();
+            loadExpenses();
+        });
+
+        // Delete expense
+        async function deleteExpense(id) {
+            await fetch(`/api/expenses/${id}`, { method: 'DELETE' });
+            loadExpenses();
+        }
+
+        // Load data when page opens
+        loadExpenses();
+    </script>
+</body>
+</html>
